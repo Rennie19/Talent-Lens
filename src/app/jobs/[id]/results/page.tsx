@@ -1,0 +1,273 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import type { Candidate, Decision, Job } from "@/lib/types";
+import { btnGhost, Card, Chip, Modal, ScoreRing, StrengthBadge, Stepper } from "@/components/ui";
+
+type Filter = "all" | "recommended" | "strong" | "weak" | "shortlisted" | "rejected";
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "recommended", label: "AI recommended" },
+  { id: "strong", label: "Strong" },
+  { id: "weak", label: "Weak" },
+  { id: "shortlisted", label: "Shortlisted" },
+  { id: "rejected", label: "Rejected" },
+];
+
+function DecisionButtons({ c, onSet }: { c: Candidate; onSet: (c: Candidate, d: Decision) => void }) {
+  const base = "rounded-lg border px-3 py-1.5 text-sm font-medium transition";
+  return (
+    <div className="flex gap-2">
+      <button
+        onClick={() => onSet(c, c.decision === "shortlisted" ? "pending" : "shortlisted")}
+        className={`${base} ${
+          c.decision === "shortlisted" ? "border-good bg-good/20 text-good" : "border-line text-ink hover:border-good/60 hover:text-good"
+        }`}
+      >
+        {c.decision === "shortlisted" ? "✓ Shortlisted" : "Shortlist"}
+      </button>
+      <button
+        onClick={() => onSet(c, c.decision === "rejected" ? "pending" : "rejected")}
+        className={`${base} ${
+          c.decision === "rejected" ? "border-bad bg-bad/20 text-bad" : "border-line text-ink hover:border-bad/60 hover:text-bad"
+        }`}
+      >
+        {c.decision === "rejected" ? "✕ Rejected" : "Reject"}
+      </button>
+    </div>
+  );
+}
+
+function Bullets({ items, tone }: { items: string[]; tone: "good" | "bad" }) {
+  if (!items.length) return <p className="text-sm text-muted">None noted.</p>;
+  return (
+    <ul className="space-y-1.5 text-sm">
+      {items.map((x, i) => (
+        <li key={i} className="flex gap-2">
+          <span className={tone === "good" ? "text-good" : "text-bad"}>{tone === "good" ? "✓" : "!"}</span>
+          <span>{x}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function ResultsPage() {
+  const { id } = useParams<{ id: string }>();
+  const [job, setJob] = useState<Job | null>(null);
+  const [cands, setCands] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<Candidate | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const [j, c] = await Promise.all([
+        supabase.from("jobs").select("*").eq("id", id).single(),
+        supabase.from("candidates").select("*").eq("job_id", id).order("score", { ascending: false }),
+      ]);
+      if (j.error || c.error) setError((j.error || c.error)!.message);
+      setJob((j.data as Job) ?? null);
+      setCands((c.data as Candidate[]) ?? []);
+      setLoading(false);
+    })();
+  }, [id]);
+
+  const setDecision = useCallback(async (c: Candidate, decision: Decision) => {
+    const prev = c.decision;
+    const apply = (d: Decision) => {
+      setCands((l) => l.map((x) => (x.id === c.id ? { ...x, decision: d } : x)));
+      setOpen((o) => (o && o.id === c.id ? { ...o, decision: d } : o));
+    };
+    apply(decision);
+    const { error: e } = await supabase.from("candidates").update({ decision }).eq("id", c.id);
+    if (e) {
+      apply(prev);
+      setError(`Could not save decision: ${e.message}`);
+    }
+  }, []);
+
+  const counts = useMemo(
+    () => ({
+      total: cands.length,
+      rec: cands.filter((c) => c.ai_recommended).length,
+      short: cands.filter((c) => c.decision === "shortlisted").length,
+      rej: cands.filter((c) => c.decision === "rejected").length,
+    }),
+    [cands],
+  );
+
+  const shown = cands.filter((c) => {
+    switch (filter) {
+      case "recommended":
+        return c.ai_recommended;
+      case "strong":
+        return c.status === "done" && c.strength === "strong";
+      case "weak":
+        return c.status === "done" && c.strength === "weak";
+      case "shortlisted":
+        return c.decision === "shortlisted";
+      case "rejected":
+        return c.decision === "rejected";
+      default:
+        return true;
+    }
+  });
+
+  return (
+    <div>
+      <Stepper current={3} />
+      <h1 className="mb-1 text-3xl font-semibold tracking-tight">Screening results</h1>
+      <p className="mb-6 text-muted">
+        {job ? `${job.title} · ${job.role}` : loading ? "Loading…" : ""} — AI recommends, you decide.
+      </p>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Screened", counts.total],
+          ["AI recommended", counts.rec],
+          ["Shortlisted", counts.short],
+          ["Rejected", counts.rej],
+        ].map(([l, n]) => (
+          <div key={l as string} className="rounded-xl border border-line bg-panel/80 px-4 py-3">
+            <div className="text-2xl font-semibold text-accent">{n}</div>
+            <div className="text-xs text-muted">{l}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setFilter(f.id)}
+            className={`rounded-full border px-4 py-1.5 text-sm transition ${
+              filter === f.id ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="mb-4 rounded-lg border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
+      {!loading && shown.length === 0 && (
+        <Card>
+          <p className="text-muted">No candidates match this filter.</p>
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        {shown.map((c) => (
+          <div
+            key={c.id}
+            className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/80 p-4 transition hover:border-accent/40 lg:flex-row lg:items-center"
+          >
+            <button className="flex flex-1 items-center gap-4 text-left" onClick={() => setOpen(c)}>
+              {c.status === "done" ? <ScoreRing score={c.score} /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-bad/10 text-bad">!</span>}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate font-semibold">{c.name}</span>
+                  {c.status === "done" && <StrengthBadge strength={c.strength} />}
+                  {c.ai_recommended && (
+                    <span className="rounded-full bg-gradient-to-r from-accent to-accent2 px-2.5 py-0.5 text-xs font-semibold text-bg">
+                      ★ AI recommended
+                    </span>
+                  )}
+                  {c.disqualified && <Chip tone="bad">Disqualifier hit</Chip>}
+                </div>
+                {c.status === "done" ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {c.skills.slice(0, 5).map((s) => (
+                      <Chip key={s}>{s}</Chip>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-bad">{c.error}</p>
+                )}
+              </div>
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <DecisionButtons c={c} onSet={setDecision} />
+              <Link href={`/jobs/${id}/resume/${c.id}`} className={btnGhost}>
+                View resume
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <Modal onClose={() => setOpen(null)}>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {open.status === "done" && <ScoreRing score={open.score} size={64} />}
+              <div>
+                <h2 className="text-xl font-semibold">{open.name}</h2>
+                {open.email && <p className="text-sm text-muted">{open.email}</p>}
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {open.status === "done" && <StrengthBadge strength={open.strength} />}
+                  {open.ai_recommended && <Chip tone="good">AI recommended</Chip>}
+                  {open.disqualified && <Chip tone="bad">Disqualifier hit</Chip>}
+                </div>
+              </div>
+            </div>
+            <button aria-label="Close" className="text-muted hover:text-ink" onClick={() => setOpen(null)}>
+              ✕
+            </button>
+          </div>
+
+          {open.status === "error" ? (
+            <p className="text-sm text-bad">{open.error}</p>
+          ) : (
+            <div className="space-y-5">
+              {open.summary && <p className="text-sm text-muted">{open.summary}</p>}
+              <section>
+                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Why this is a fit</h3>
+                <Bullets items={open.fit_reasons} tone="good" />
+              </section>
+              <section>
+                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Concerns / reasons to reject</h3>
+                <Bullets items={open.concerns} tone="bad" />
+              </section>
+              <section>
+                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Skills</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {open.skills.map((s) => (
+                    <Chip key={s}>{s}</Chip>
+                  ))}
+                </div>
+              </section>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Matches the JD</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {open.matched.length ? open.matched.map((s) => <Chip key={s} tone="good">{s}</Chip>) : <span className="text-sm text-muted">None</span>}
+                  </div>
+                </section>
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Missing must-haves</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {open.missing.length ? open.missing.map((s) => <Chip key={s} tone="bad">{s}</Chip>) : <span className="text-sm text-muted">None</span>}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+            <DecisionButtons c={open} onSet={setDecision} />
+            <Link href={`/jobs/${id}/resume/${open.id}`} className={btnGhost}>
+              View resume
+            </Link>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

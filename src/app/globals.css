@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #06141b;
+  --panel: #0c1f29;
+  --panel2: #10293a;
+  --line: #1a3d4d;
+  --text: #e6f4f1;
+  --muted: #8fb0b8;
+  --accent: #2dd4bf;
+  --accent2: #38bdf8;
+  --good: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel2: var(--panel2);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent2: var(--accent2);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(45, 212, 191, 0.12), transparent 60%),
+    radial-gradient(700px 400px at -10% 10%, rgba(56, 189, 248, 0.1), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(45, 212, 191, 0.3);
+}
+
+input,
+textarea {
+  color-scheme: dark;
+}
