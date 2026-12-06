@@ -9,6 +9,7 @@ export interface JD {
 }
 
 export interface Job extends JD {
+  benchmark_text: string | null;
   id: string;
   family: Family;
   role: string;
@@ -32,6 +33,9 @@ export interface ScreenResult {
   disqualified: boolean;
   ai_recommended: boolean;
   strength: Strength;
+  /** Similarity to the recruiter's optional top profile (0-100); null when no top profile was set. */
+  benchmark_match: number | null;
+  benchmark_notes: string[];
 }
 
 export interface Candidate extends ScreenResult {
@@ -40,6 +44,7 @@ export interface Candidate extends ScreenResult {
   file_name: string;
   file_path: string | null;
   resume_text: string;
+  word_count: number | null;
   decision: Decision;
   feedback_rating: FeedbackRating | null;
   feedback_note: string | null;

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { loadCalibration, type CalibrationExample } from "@/lib/calibration";
 import { extractFromFiles, type ExtractedResume } from "@/lib/extract";
+import { ROLES } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
 import type { Job, ScreenResult } from "@/lib/types";
 import { btnGhost, btnPrimary, Card, Stepper } from "@/components/ui";
@@ -12,13 +13,14 @@ import { btnGhost, btnPrimary, Card, Stepper } from "@/components/ui";
 const CONCURRENCY = 3;
 
 async function screenOne(job: Job, resume: string, calibration: CalibrationExample[]): Promise<ScreenResult> {
+  const { benchmark_text: benchmark, ...jd } = job;
   let lastErr = "Screening failed";
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch("/api/screen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jd: job, resume, calibration }),
+        body: JSON.stringify({ jd, resume, calibration, benchmark }),
       });
       const data = await res.json();
       if (res.ok) return data as ScreenResult;
@@ -90,7 +92,8 @@ export default function UploadPage() {
           const up = await supabase.storage.from("resumes").upload(path, r.blob, { contentType: r.blob.type || undefined });
           if (!up.error) filePath = path;
         }
-        const base = { job_id: job.id, file_name: r.fileName, file_path: filePath, resume_text: r.text };
+        const words = r.text ? r.text.split(/\s+/).filter(Boolean).length : 0;
+        const base = { job_id: job.id, file_name: r.fileName, file_path: filePath, resume_text: r.text, word_count: words };
         let row: Record<string, unknown>;
         if (r.error) {
           row = { ...base, name: r.fileName, status: "error", error: r.error };
@@ -122,7 +125,7 @@ export default function UploadPage() {
   return (
     <div>
       <Stepper current={2} />
-      <Link href={job ? `/role/${job.role.toLowerCase().replace(/\s+/g, "-")}` : "/"} className="text-sm text-muted hover:text-accent">
+      <Link href={job ? `/role/${ROLES.find((r) => r.name === job.role)?.slug ?? ""}` : "/"} className="text-sm text-muted hover:text-accent">
         ← Edit JD
       </Link>
       <h1 className="mb-1 mt-2 text-3xl font-semibold tracking-tight">Upload resumes</h1>

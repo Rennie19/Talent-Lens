@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { extractFromFiles } from "@/lib/extract";
 import { roleBySlug } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
 import type { JD } from "@/lib/types";
@@ -32,6 +33,22 @@ export default function RolePage() {
   const [jd, setJd] = useState<JD>({ title: "", summary: "", must_have: [], good_to_have: [], disqualifiers: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [topProfile, setTopProfile] = useState("");
+  const [topFile, setTopFile] = useState("");
+  const [topReading, setTopReading] = useState(false);
+
+  async function loadTopProfile(files: FileList | null) {
+    if (!files?.length) return;
+    setTopReading(true);
+    setError("");
+    const [res] = await extractFromFiles([files[0]]);
+    if (!res || res.error) setError(res?.error || "Could not read that file.");
+    else {
+      setTopProfile(res.text);
+      setTopFile(res.fileName);
+    }
+    setTopReading(false);
+  }
 
   if (!role) {
     return (
@@ -76,6 +93,7 @@ export default function RolePage() {
         must_have: clean(jd.must_have),
         good_to_have: clean(jd.good_to_have),
         disqualifiers: clean(jd.disqualifiers),
+        benchmark_text: topProfile.trim() || null,
       })
       .select("id")
       .single();
@@ -167,6 +185,46 @@ export default function RolePage() {
           <ListEditor label="Must-haves" hint="Carries most of the score" items={jd.must_have} onChange={(must_have) => setJd({ ...jd, must_have })} />
           <ListEditor label="Good-to-haves" hint="Bonus points" items={jd.good_to_have} onChange={(good_to_have) => setJd({ ...jd, good_to_have })} />
           <ListEditor label="Disqualifiers" hint="Hard knock-outs" items={jd.disqualifiers} onChange={(disqualifiers) => setJd({ ...jd, disqualifiers })} />
+          <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+            <div className="mb-1 flex items-baseline justify-between">
+              <h3 className="font-medium">
+                Top profile <span className="text-xs font-normal text-muted">(optional)</span>
+              </h3>
+            </div>
+            <p className="mb-3 text-sm text-muted">
+              Add a resume or profile of someone who is a great fit for this role. Every candidate also gets a “top-profile
+              match” score and notes on how they compare. It doesn&apos;t change the main score. Please use a profile you have
+              permission to use, and consider removing personal details.
+            </p>
+            <textarea
+              className={`${inputCls} h-32`}
+              placeholder="Paste the top profile here, or upload a file below…"
+              value={topProfile}
+              onChange={(e) => {
+                setTopProfile(e.target.value);
+                setTopFile("");
+              }}
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <label className={`${btnGhost} cursor-pointer`}>
+                {topReading ? "Reading…" : "Upload PDF / DOCX / TXT"}
+                <input type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => loadTopProfile(e.target.files)} />
+              </label>
+              {topFile && <span className="text-sm text-muted">Loaded {topFile}</span>}
+              {topProfile && (
+                <button
+                  type="button"
+                  className="text-sm text-muted hover:text-bad"
+                  onClick={() => {
+                    setTopProfile("");
+                    setTopFile("");
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
           <div className="flex gap-3 border-t border-line pt-5">
             <button className={btnGhost} onClick={() => setMode("choose")}>
               Start over

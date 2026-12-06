@@ -15,6 +15,14 @@ In a candidate's pop-up the recruiter can rate the AI's score (too high / about 
 
 This is prompt-based calibration, not model fine-tuning. It improves with use but is bounded by the examples included, and feedback is shared by everyone using the app because there is no login yet.
 
+## Top profile (optional)
+
+On the JD step a recruiter can paste or upload a profile of an ideal hire. Each candidate then gets a separate **top-profile match** (0-100) with notes on what they share and where they differ, and results can be sorted by it. It never changes the main score, which stays based on the JD.
+
+## Insights
+
+`/analytics` shows the quality of the resumes reaching the tool, for all screenings or a single job: score distribution, strong/moderate/weak/unreadable mix, completeness (length, thin resumes, email found), file formats and unreadable rate, most common missing must-haves, top skills, and a by-role table. Scores measure fit to the screened roles, not absolute resume quality.
+
 ## Stack
 
 Next.js (App Router) · Tailwind · Supabase (Postgres) · OpenRouter (Gemini) · Vercel

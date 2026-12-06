@@ -38,7 +38,7 @@ export function Stepper({ current }: { current: 0 | 1 | 2 | 3 }) {
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl border border-line bg-panel/80 p-6 ${className}`}>{children}</div>
+    <div className={`rounded-2xl border border-line bg-panel p-6 shadow-sm ${className}`}>{children}</div>
   );
 }
 
@@ -95,11 +95,11 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-2xl"
+        className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {children}

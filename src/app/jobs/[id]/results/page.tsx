@@ -138,6 +138,7 @@ export default function ResultsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<Candidate | null>(null);
   const [learned, setLearned] = useState<number | null>(null);
+  const [sort, setSort] = useState<"score" | "top">("score");
 
   const refreshLearned = useCallback(async (role: string) => {
     setLearned((await loadCalibration(role)).total);
@@ -196,7 +197,13 @@ export default function ResultsPage() {
     [cands],
   );
 
-  const shown = cands.filter((c) => {
+  const hasTop = !!job?.benchmark_text;
+  const ordered =
+    sort === "top" && hasTop
+      ? [...cands].sort((a, b) => (b.benchmark_match ?? -1) - (a.benchmark_match ?? -1))
+      : cands;
+
+  const shown = ordered.filter((c) => {
     switch (filter) {
       case "recommended":
         return c.ai_recommended;
@@ -216,7 +223,12 @@ export default function ResultsPage() {
   return (
     <div>
       <Stepper current={3} />
-      <h1 className="mb-1 text-3xl font-semibold tracking-tight">Screening results</h1>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight">Screening results</h1>
+        <Link href={`/analytics?job=${id}`} className={btnGhost}>
+          📊 Pool insights
+        </Link>
+      </div>
       <p className="mb-6 text-muted">
         {job ? `${job.title} · ${job.role}` : loading ? "Loading…" : ""} — AI recommends, you decide.
       </p>
@@ -244,12 +256,29 @@ export default function ResultsPage() {
           ["Shortlisted", counts.short],
           ["Rejected", counts.rej],
         ].map(([l, n]) => (
-          <div key={l as string} className="rounded-xl border border-line bg-panel/80 px-4 py-3">
+          <div key={l as string} className="rounded-xl border border-line bg-panel shadow-sm px-4 py-3">
             <div className="text-2xl font-semibold text-accent">{n}</div>
             <div className="text-xs text-muted">{l}</div>
           </div>
         ))}
       </div>
+
+      {hasTop && (
+        <div className="mb-4 flex items-center gap-2 text-sm">
+          <span className="text-muted">Sort by</span>
+          {(["score", "top"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => setSort(s)}
+              className={`rounded-full border px-3 py-1 transition ${
+                sort === s ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink"
+              }`}
+            >
+              {s === "score" ? "AI score" : "Top-profile match"}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -276,7 +305,7 @@ export default function ResultsPage() {
         {shown.map((c) => (
           <div
             key={c.id}
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/80 p-4 transition hover:border-accent/40 lg:flex-row lg:items-center"
+            className="flex flex-col gap-4 rounded-2xl border border-line bg-panel shadow-sm p-4 transition hover:border-accent/40 lg:flex-row lg:items-center"
           >
             <button className="flex flex-1 items-center gap-4 text-left" onClick={() => setOpen(c)}>
               {c.status === "done" ? <ScoreRing score={c.score} /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-bad/10 text-bad">!</span>}
@@ -290,6 +319,7 @@ export default function ResultsPage() {
                     </span>
                   )}
                   {c.disqualified && <Chip tone="bad">Disqualifier hit</Chip>}
+                  {c.benchmark_match !== null && <Chip tone="good">Top-profile match {c.benchmark_match}%</Chip>}
                 </div>
                 {c.status === "done" ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -345,6 +375,25 @@ export default function ResultsPage() {
                 <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Concerns / reasons to reject</h3>
                 <Bullets items={open.concerns} tone="bad" />
               </section>
+              {open.benchmark_match !== null && (
+                <section className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+                  <h3 className="mb-2 text-sm font-semibold">
+                    Compared with your top profile · <span className="text-accent">{open.benchmark_match}% match</span>
+                  </h3>
+                  {open.benchmark_notes.length ? (
+                    <ul className="space-y-1.5 text-sm">
+                      {open.benchmark_notes.map((n, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span className="text-accent">•</span>
+                          <span>{n}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted">No comparison notes.</p>
+                  )}
+                </section>
+              )}
               <section>
                 <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Skills</h3>
                 <div className="flex flex-wrap gap-1.5">

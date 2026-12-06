@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #06141b;
-  --panel: #0c1f29;
-  --panel2: #10293a;
-  --line: #1a3d4d;
-  --text: #e6f4f1;
-  --muted: #8fb0b8;
-  --accent: #2dd4bf;
-  --accent2: #38bdf8;
-  --good: #34d399;
-  --warn: #fbbf24;
-  --bad: #f87171;
+  --bg: #f5f9f9;
+  --panel: #ffffff;
+  --panel2: #eef5f5;
+  --line: #d6e4e4;
+  --text: #17333a;
+  --muted: #5d7a80;
+  --accent: #0f8f86;
+  --accent2: #2f7fc4;
+  --good: #0d8a5f;
+  --warn: #b26a00;
+  --bad: #d23f3f;
 }
 
 @theme inline {
@@ -32,8 +32,8 @@
 
 body {
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(45, 212, 191, 0.12), transparent 60%),
-    radial-gradient(700px 400px at -10% 10%, rgba(56, 189, 248, 0.1), transparent 60%),
+    radial-gradient(900px 500px at 90% -10%, rgba(15, 143, 134, 0.09), transparent 60%),
+    radial-gradient(700px 400px at -10% 0%, rgba(47, 127, 196, 0.08), transparent 60%),
     var(--bg);
   background-attachment: fixed;
   color: var(--text);
@@ -41,10 +41,10 @@ body {
 }
 
 ::selection {
-  background: rgba(45, 212, 191, 0.3);
+  background: rgba(15, 143, 134, 0.22);
 }
 
 input,
 textarea {
-  color-scheme: dark;
+  color-scheme: light;
 }

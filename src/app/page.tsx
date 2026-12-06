@@ -47,7 +47,7 @@ export default function Home() {
           <Link
             key={r.slug}
             href={`/role/${r.slug}`}
-            className="group rounded-2xl border border-line bg-panel/80 p-6 transition hover:-translate-y-0.5 hover:border-accent/60"
+            className="group rounded-2xl border border-line bg-panel shadow-sm p-6 transition hover:-translate-y-0.5 hover:border-accent/60"
           >
             <div className="text-xl font-semibold">{r.name}</div>
             <div className="mt-6 text-sm text-accent opacity-80 group-hover:opacity-100">Start screening →</div>
