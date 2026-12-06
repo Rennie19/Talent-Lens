@@ -4,8 +4,81 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Candidate, Decision, Job } from "@/lib/types";
-import { btnGhost, Card, Chip, Modal, ScoreRing, StrengthBadge, Stepper } from "@/components/ui";
+import { loadCalibration } from "@/lib/calibration";
+import type { Candidate, Decision, FeedbackRating, Job } from "@/lib/types";
+import { btnGhost, btnPrimary, Card, Chip, inputCls, Modal, ScoreRing, StrengthBadge, Stepper } from "@/components/ui";
+
+const RATINGS: { id: FeedbackRating; label: string }[] = [
+  { id: "too_high", label: "Score too high" },
+  { id: "right", label: "About right" },
+  { id: "too_low", label: "Score too low" },
+];
+
+function FeedbackBox({
+  c,
+  onSave,
+}: {
+  c: Candidate;
+  onSave: (c: Candidate, rating: FeedbackRating, note: string) => Promise<void>;
+}) {
+  const [rating, setRating] = useState<FeedbackRating | null>(c.feedback_rating);
+  const [note, setNote] = useState(c.feedback_note ?? "");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(!!c.feedback_rating);
+  const dirty = rating !== c.feedback_rating || note.trim() !== (c.feedback_note ?? "");
+
+  return (
+    <section className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+      <h3 className="text-sm font-semibold">Teach the AI</h3>
+      <p className="mb-3 text-xs text-muted">
+        How did the AI do on this candidate? Your feedback is used to calibrate future screenings for this role. Please
+        keep notes about skills and experience only, not personal characteristics.
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {RATINGS.map((r) => (
+          <button
+            key={r.id}
+            onClick={() => {
+              setRating(r.id);
+              setSaved(false);
+            }}
+            className={`rounded-full border px-3 py-1 text-sm transition ${
+              rating === r.id ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink"
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        className={`${inputCls} h-20`}
+        maxLength={400}
+        placeholder="Optional: what should the AI weigh differently? e.g. “Hands-on FastAPI matters more than the degree.”"
+        value={note}
+        onChange={(e) => {
+          setNote(e.target.value);
+          setSaved(false);
+        }}
+      />
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          className={btnPrimary}
+          disabled={!rating || saving || !dirty}
+          onClick={async () => {
+            if (!rating) return;
+            setSaving(true);
+            await onSave(c, rating, note.trim());
+            setSaving(false);
+            setSaved(true);
+          }}
+        >
+          {saving ? "Saving…" : "Save feedback"}
+        </button>
+        {saved && !dirty && <span className="text-sm text-good">✓ Saved. Used from the next screening.</span>}
+      </div>
+    </section>
+  );
+}
 
 type Filter = "all" | "recommended" | "strong" | "weak" | "shortlisted" | "rejected";
 
@@ -64,6 +137,11 @@ export default function ResultsPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<Candidate | null>(null);
+  const [learned, setLearned] = useState<number | null>(null);
+
+  const refreshLearned = useCallback(async (role: string) => {
+    setLearned((await loadCalibration(role)).total);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -75,8 +153,24 @@ export default function ResultsPage() {
       setJob((j.data as Job) ?? null);
       setCands((c.data as Candidate[]) ?? []);
       setLoading(false);
+      if (j.data) refreshLearned((j.data as Job).role);
     })();
-  }, [id]);
+  }, [id, refreshLearned]);
+
+  const saveFeedback = useCallback(
+    async (c: Candidate, rating: FeedbackRating, note: string) => {
+      const patch = { feedback_rating: rating, feedback_note: note || null, feedback_at: new Date().toISOString() };
+      const { error: e } = await supabase.from("candidates").update(patch).eq("id", c.id);
+      if (e) {
+        setError(`Could not save feedback: ${e.message}`);
+        return;
+      }
+      setCands((l) => l.map((x) => (x.id === c.id ? { ...x, ...patch } : x)));
+      setOpen((o) => (o && o.id === c.id ? { ...o, ...patch } : o));
+      if (job) refreshLearned(job.role);
+    },
+    [job, refreshLearned],
+  );
 
   const setDecision = useCallback(async (c: Candidate, decision: Decision) => {
     const prev = c.decision;
@@ -126,6 +220,22 @@ export default function ResultsPage() {
       <p className="mb-6 text-muted">
         {job ? `${job.title} · ${job.role}` : loading ? "Loading…" : ""} — AI recommends, you decide.
       </p>
+
+      {job && learned !== null && (
+        <div className="mb-6 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm">
+          <span className="font-medium text-accent">AI calibration · {job.role}:</span>{" "}
+          {learned > 0 ? (
+            <span>
+              {learned} recruiter signal{learned === 1 ? "" : "s"} (ratings and overrides) shape the next screenings for this
+              role.
+            </span>
+          ) : (
+            <span className="text-muted">
+              not trained yet. Open a candidate and use “Teach the AI” to start refining the shortlisting.
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -257,6 +367,12 @@ export default function ResultsPage() {
                   </div>
                 </section>
               </div>
+            </div>
+          )}
+
+          {open.status === "done" && (
+            <div className="mt-5">
+              <FeedbackBox key={open.id} c={open} onSave={saveFeedback} />
             </div>
           )}
 

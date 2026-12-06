@@ -9,6 +9,12 @@ AI-assisted resume screening for recruiters. Pick a role, set the job descriptio
 3. **Upload** – drop in a ZIP (PDF, DOCX, TXT resumes). Text is extracted in the browser.
 4. **Results** – each candidate shows score, skills, strength badge and an AI-recommended flag. Click a candidate for the pop-up explaining why they fit or should be rejected. Shortlist / Reject, or open the full resume.
 
+## Recruiter feedback ("Teach the AI")
+
+In a candidate's pop-up the recruiter can rate the AI's score (too high / about right / too low) and add a short note. When a later batch is screened for the **same role**, up to 12 past examples go into the prompt as calibration: explicit ratings first, then shortlist/reject decisions that contradicted the AI's recommendation. The JD's must-haves and disqualifiers always take priority, and feedback about personal characteristics is ignored.
+
+This is prompt-based calibration, not model fine-tuning. It improves with use but is bounded by the examples included, and feedback is shared by everyone using the app because there is no login yet.
+
 ## Stack
 
 Next.js (App Router) · Tailwind · Supabase (Postgres) · OpenRouter (Gemini) · Vercel

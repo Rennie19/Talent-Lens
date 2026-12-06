@@ -17,6 +17,7 @@ export interface Job extends JD {
 
 export type Strength = "strong" | "moderate" | "weak";
 export type Decision = "pending" | "shortlisted" | "rejected";
+export type FeedbackRating = "too_high" | "right" | "too_low";
 
 export interface ScreenResult {
   name: string;
@@ -40,6 +41,9 @@ export interface Candidate extends ScreenResult {
   file_path: string | null;
   resume_text: string;
   decision: Decision;
+  feedback_rating: FeedbackRating | null;
+  feedback_note: string | null;
+  feedback_at: string | null;
   status: "done" | "error";
   error: string | null;
   created_at: string;

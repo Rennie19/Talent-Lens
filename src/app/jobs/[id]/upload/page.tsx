@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { loadCalibration, type CalibrationExample } from "@/lib/calibration";
 import { extractFromFiles, type ExtractedResume } from "@/lib/extract";
 import { supabase } from "@/lib/supabase";
 import type { Job, ScreenResult } from "@/lib/types";
@@ -10,14 +11,14 @@ import { btnGhost, btnPrimary, Card, Stepper } from "@/components/ui";
 
 const CONCURRENCY = 3;
 
-async function screenOne(job: Job, resume: string): Promise<ScreenResult> {
+async function screenOne(job: Job, resume: string, calibration: CalibrationExample[]): Promise<ScreenResult> {
   let lastErr = "Screening failed";
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch("/api/screen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jd: job, resume }),
+        body: JSON.stringify({ jd: job, resume, calibration }),
       });
       const data = await res.json();
       if (res.ok) return data as ScreenResult;
@@ -76,6 +77,8 @@ export default function UploadPage() {
     setError("");
     const queue = [...resumes];
     let failedInsert = "";
+    // What recruiters have taught the AI for this role so far (empty on the first run).
+    const { examples } = await loadCalibration(job.role);
 
     const worker = async () => {
       for (let r = queue.shift(); r; r = queue.shift()) {
@@ -93,7 +96,7 @@ export default function UploadPage() {
           row = { ...base, name: r.fileName, status: "error", error: r.error };
         } else {
           try {
-            const s = await screenOne(job, r.text);
+            const s = await screenOne(job, r.text, examples);
             row = { ...base, status: "done", ...s };
           } catch (e) {
             row = { ...base, name: r.fileName, status: "error", error: (e as Error).message };
