@@ -13,10 +13,10 @@ export default function Home() {
   return (
     <div>
       <section className="mb-10">
-        <h1 className="text-4xl font-semibold tracking-tight">
+        <h1 className="text-5xl font-semibold tracking-tight sm:text-7xl">
           Talent <span className="bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent">Lens</span>
         </h1>
-        <p className="mt-3 max-w-2xl text-muted">
+        <p className="mt-4 max-w-2xl text-lg text-muted">
           Upload your LinkedIn applications, let AI screen them against your job description, then make the final
           shortlist or reject call yourself.
         </p>

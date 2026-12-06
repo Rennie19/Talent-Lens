@@ -80,16 +80,48 @@ function FeedbackBox({
   );
 }
 
-type Filter = "all" | "recommended" | "strong" | "weak" | "shortlisted" | "rejected";
+type Filter = "all" | "top20" | "recommended" | "strong" | "weak" | "shortlisted" | "rejected";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "top20", label: "Top 20%" },
   { id: "recommended", label: "AI recommended" },
   { id: "strong", label: "Strong" },
   { id: "weak", label: "Weak" },
   { id: "shortlisted", label: "Shortlisted" },
   { id: "rejected", label: "Rejected" },
 ];
+
+// The score is a quiet, soft tile: clear at a glance, but the evidence beside it gets the space.
+function ScoreTile({ c }: { c: Candidate }) {
+  if (c.status !== "done") {
+    return <div className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-xl bg-p-rose text-lg">!</div>;
+  }
+  const tint = c.strength === "strong" ? "bg-p-mint" : c.strength === "moderate" ? "bg-p-peach" : "bg-p-rose";
+  return (
+    <div className={`flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center rounded-xl ${tint}`}>
+      <span className="text-2xl font-semibold leading-none">{c.score}</span>
+      <span className="mt-1 text-[10px] font-medium uppercase tracking-wide text-ink/70">AI score</span>
+    </div>
+  );
+}
+
+const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+function exportCsv(rows: Candidate[], name: string) {
+  const head = ["Name", "Email", "AI score", "Strength", "Top-profile match", "Decision", "Matches", "Gaps", "Summary"];
+  const lines = rows.map((c) =>
+    [c.name, c.email, c.score, c.strength, c.benchmark_match, c.decision, c.matched.join("; "), c.missing.join("; "), c.summary]
+      .map(csvCell)
+      .join(","),
+  );
+  const blob = new Blob([[head.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name.replace(/[^A-Za-z0-9]+/g, "-")}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 function DecisionButtons({ c, onSet }: { c: Candidate; onSet: (c: Candidate, d: Decision) => void }) {
   const base = "rounded-lg border px-3 py-1.5 text-sm font-medium transition";
@@ -203,8 +235,16 @@ export default function ResultsPage() {
       ? [...cands].sort((a, b) => (b.benchmark_match ?? -1) - (a.benchmark_match ?? -1))
       : cands;
 
+  // Top 20% of the successfully screened candidates by AI score (at least one).
+  const topIds = useMemo(() => {
+    const done = cands.filter((c) => c.status === "done").sort((a, b) => b.score - a.score);
+    return new Set(done.slice(0, Math.max(1, Math.ceil(done.length * 0.2))).map((c) => c.id));
+  }, [cands]);
+
   const shown = ordered.filter((c) => {
     switch (filter) {
+      case "top20":
+        return topIds.has(c.id);
       case "recommended":
         return c.ai_recommended;
       case "strong":
@@ -292,6 +332,13 @@ export default function ResultsPage() {
             {f.label}
           </button>
         ))}
+        <button
+          className="ml-auto rounded-full border border-line px-4 py-1.5 text-sm text-muted transition hover:border-accent/60 hover:text-accent disabled:opacity-40"
+          disabled={shown.length === 0}
+          onClick={() => exportCsv(shown, `${job?.title ?? "candidates"}-${filter}`)}
+        >
+          ⬇ Export {shown.length} to CSV
+        </button>
       </div>
 
       {error && <p className="mb-4 rounded-lg border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
@@ -301,44 +348,89 @@ export default function ResultsPage() {
         </Card>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {shown.map((c) => (
-          <div
+          <article
             key={c.id}
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-panel shadow-sm p-4 transition hover:border-accent/40 lg:flex-row lg:items-center"
+            className="rounded-2xl border border-line bg-panel p-5 shadow-sm transition hover:border-accent/40"
           >
-            <button className="flex flex-1 items-center gap-4 text-left" onClick={() => setOpen(c)}>
-              {c.status === "done" ? <ScoreRing score={c.score} /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-bad/10 text-bad">!</span>}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-semibold">{c.name}</span>
-                  {c.status === "done" && <StrengthBadge strength={c.strength} />}
-                  {c.ai_recommended && (
-                    <span className="rounded-full bg-gradient-to-r from-accent to-accent2 px-2.5 py-0.5 text-xs font-semibold text-bg">
-                      ★ AI recommended
-                    </span>
-                  )}
-                  {c.disqualified && <Chip tone="bad">Disqualifier hit</Chip>}
-                  {c.benchmark_match !== null && <Chip tone="good">Top-profile match {c.benchmark_match}%</Chip>}
-                </div>
-                {c.status === "done" ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {c.skills.slice(0, 5).map((s) => (
-                      <Chip key={s}>{s}</Chip>
-                    ))}
+            <div className="flex flex-col gap-5 lg:flex-row">
+              <button className="flex min-w-0 flex-1 gap-4 text-left" onClick={() => setOpen(c)}>
+                <ScoreTile c={c} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-lg font-semibold">{c.name}</span>
+                    {topIds.has(c.id) && (
+                      <span className="rounded-full bg-p-lav px-2.5 py-0.5 text-xs font-semibold text-ink">Top 20%</span>
+                    )}
+                    {c.ai_recommended && (
+                      <span className="rounded-full bg-p-mint px-2.5 py-0.5 text-xs font-semibold text-ink">★ AI recommended</span>
+                    )}
+                    {c.disqualified && <Chip tone="bad">Disqualifier hit</Chip>}
+                    {c.benchmark_match !== null && <Chip tone="good">Top-profile match {c.benchmark_match}%</Chip>}
                   </div>
-                ) : (
-                  <p className="mt-1 text-sm text-bad">{c.error}</p>
-                )}
+
+                  {c.status === "done" ? (
+                    <>
+                      {c.summary && <p className="mt-1.5 text-sm text-ink/80">{c.summary}</p>}
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Matches</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(c.matched.length ? c.matched : c.skills).slice(0, 4).map((s) => (
+                              <Chip key={s} tone="good">
+                                {s}
+                              </Chip>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Gaps</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {c.missing.length ? (
+                              c.missing.slice(0, 3).map((s) => (
+                                <Chip key={s} tone="bad">
+                                  {s}
+                                </Chip>
+                              ))
+                            ) : (
+                              <span className="text-sm text-muted">No must-have gaps found</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      {(c.fit_reasons.length > 0 || c.concerns.length > 0) && (
+                        <ul className="mt-3 space-y-1 text-sm">
+                          {c.fit_reasons.slice(0, 2).map((r, i) => (
+                            <li key={`f${i}`} className="flex gap-2">
+                              <span className="text-good">✓</span>
+                              <span>{r}</span>
+                            </li>
+                          ))}
+                          {c.concerns.slice(0, 1).map((r, i) => (
+                            <li key={`c${i}`} className="flex gap-2">
+                              <span className="text-bad">!</span>
+                              <span>{r}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-2 text-sm text-bad">{c.error}</p>
+                  )}
+                  <span className="mt-3 inline-block text-xs text-accent">Open full evidence →</span>
+                </div>
+              </button>
+
+              <div className="flex shrink-0 flex-col items-stretch gap-2 lg:w-44">
+                <DecisionButtons c={c} onSet={setDecision} />
+                <Link href={`/jobs/${id}/resume/${c.id}`} className={btnGhost}>
+                  View resume
+                </Link>
               </div>
-            </button>
-            <div className="flex flex-wrap items-center gap-2">
-              <DecisionButtons c={c} onSet={setDecision} />
-              <Link href={`/jobs/${id}/resume/${c.id}`} className={btnGhost}>
-                View resume
-              </Link>
             </div>
-          </div>
+          </article>
         ))}
       </div>
 

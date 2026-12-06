@@ -36,6 +36,12 @@ export interface ScreenResult {
   /** Similarity to the recruiter's optional top profile (0-100); null when no top profile was set. */
   benchmark_match: number | null;
   benchmark_notes: string[];
+  /** Background facts used for pool analytics. Never demographic or protected traits. */
+  experience_years: number | null;
+  industries: string[];
+  relevant_industry: boolean | null;
+  education_level: string | null;
+  location: string | null;
 }
 
 export interface Candidate extends ScreenResult {

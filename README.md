@@ -21,7 +21,18 @@ On the JD step a recruiter can paste or upload a profile of an ideal hire. Each 
 
 ## Insights
 
-`/analytics` shows the quality of the resumes reaching the tool, for all screenings or a single job: score distribution, strong/moderate/weak/unreadable mix, completeness (length, thin resumes, email found), file formats and unreadable rate, most common missing must-haves, top skills, and a by-role table. Scores measure fit to the screened roles, not absolute resume quality.
+`/analytics` covers all screenings or a single job, in pastel charts:
+
+- **Headline:** top match, resumes screened, strong matches.
+- **Talent pool distribution:** tech skills, experience distribution, relevant industry experience.
+- **Diversity pool distribution:** variety of backgrounds (industries, education levels, locations). The tool deliberately does **not** infer gender, ethnicity, age or other protected traits from resumes.
+- **Resume quality:** score distribution, quality mix, completeness, file formats, common gaps, by-role table.
+
+Background fields (experience, industry, education, location) are only available for resumes screened after they were added. Scores measure fit to the screened roles, not absolute resume quality.
+
+## Results view
+
+Each candidate card leads with the evidence (matches, gaps, reasons) next to a soft score tile. The **Top 20%** filter shows the best fifth of readable resumes by AI score (at least one), and any filtered view can be exported to CSV.
 
 ## Stack
 

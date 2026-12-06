@@ -17,12 +17,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <header className="border-b border-line bg-panel/80 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent2 text-bg font-bold">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+            <Link href="/" className="flex items-center gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent2 text-xl font-bold text-bg">
                 T
               </span>
-              <span className="text-lg font-semibold tracking-tight">Talent Lens</span>
+              <span className="text-3xl font-semibold tracking-tight">Talent Lens</span>
             </Link>
             <nav className="flex items-center gap-5 text-sm">
               <Link href="/" className="text-muted hover:text-accent">

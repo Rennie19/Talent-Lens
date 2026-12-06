@@ -14,7 +14,16 @@ Reply with a single JSON object with exactly these keys:
 "skills" (up to 8 key skills the candidate has, most relevant first),
 "matched" (JD requirements the candidate meets), "missing" (JD must-haves not evidenced),
 "fit_reasons" (2-4 short reasons this candidate fits), "concerns" (0-4 short concerns or reasons to reject),
-"summary" (one or two sentences), "disqualified" (boolean).`;
+"summary" (one or two sentences), "disqualified" (boolean).
+Also extract background facts, only from what the resume states:
+"experience_years" (integer total years of professional experience, or null if unclear),
+"industries" (up to 3 industries or domains the candidate has worked in, for example "Fintech"),
+"relevant_industry" (true if the candidate has worked in an industry or domain relevant to this role per the job description, false if clearly not, null if the JD names no domain),
+"education_level" (one of "High school", "Diploma", "Bachelor's", "Master's", "PhD", "Other", "Not stated"),
+"location" (city and/or country exactly as written on the resume, or null).
+Never infer, guess or output gender, ethnicity, race, age, nationality, religion, marital status or disability, and never let such traits influence the score.`;
+
+const EDUCATION = ["High school", "Diploma", "Bachelor's", "Master's", "PhD", "Other", "Not stated"];
 
 const CALIBRATION_RULES = `Recruiter calibration: past candidates for this same role, with the recruiter's verdict, are listed in <calibration>.
 Use them only to adjust how you weigh evidence (for example which skills matter more in practice, or whether you have been scoring too high or too low).
@@ -78,6 +87,9 @@ export async function POST(req: Request) {
       `<job_description>\n${jdText}\n</job_description>${top}${calib}\n<resume>\n${resume.slice(0, 15000)}\n</resume>`,
     );
 
+    const y = Math.round(Number(out.experience_years));
+    const years = out.experience_years !== null && Number.isFinite(y) && y >= 0 && y <= 60 ? y : null;
+
     let benchmark_match: number | null = null;
     if (topProfile) {
       const m = Math.round(Number(out.benchmark_match));
@@ -105,6 +117,11 @@ export async function POST(req: Request) {
       strength: strengthFor(score),
       benchmark_match,
       benchmark_notes: topProfile ? strArr(out.benchmark_notes, 4) : [],
+      experience_years: years,
+      industries: strArr(out.industries, 3),
+      relevant_industry: typeof out.relevant_industry === "boolean" ? out.relevant_industry : null,
+      education_level: EDUCATION.includes(str(out.education_level)) ? str(out.education_level) : null,
+      location: str(out.location).slice(0, 80) || null,
     });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

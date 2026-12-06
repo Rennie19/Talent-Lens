@@ -12,6 +12,13 @@
   --good: #0d8a5f;
   --warn: #b26a00;
   --bad: #d23f3f;
+  /* Pastel palette for analytics charts */
+  --p-mint: #bfe8d6;
+  --p-sky: #c3dff5;
+  --p-lav: #d9d2f3;
+  --p-peach: #fadfc2;
+  --p-rose: #f7cdd0;
+  --p-sand: #ece4d0;
 }
 
 @theme inline {
@@ -26,6 +33,12 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-p-mint: var(--p-mint);
+  --color-p-sky: var(--p-sky);
+  --color-p-lav: var(--p-lav);
+  --color-p-peach: var(--p-peach);
+  --color-p-rose: var(--p-rose);
+  --color-p-sand: var(--p-sand);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
