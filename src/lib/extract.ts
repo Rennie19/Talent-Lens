@@ -3,8 +3,16 @@
 export interface ExtractedResume {
   fileName: string;
   text: string;
+  blob: Blob;
   error?: string;
 }
+
+const MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+  md: "text/plain",
+};
 
 const SUPPORTED = ["pdf", "docx", "txt", "md"];
 const extOf = (n: string) => n.split(".").pop()?.toLowerCase() ?? "";
@@ -45,15 +53,24 @@ export async function extractFromFiles(files: File[]): Promise<ExtractedResume[]
   }
 
   for (const j of jobs) {
+    let buf: ArrayBuffer | null = null;
     try {
-      const text = (await textFromBuffer(j.name, await j.read())).replace(/\u0000/g, "").trim();
+      buf = await j.read();
+      const blob = new Blob([buf], { type: MIME[extOf(j.name)] ?? "application/octet-stream" });
+      // Parsers may detach the buffer, so hand them a copy and keep the original for the Blob.
+      const text = (await textFromBuffer(j.name, buf.slice(0))).replace(/\u0000/g, "").trim();
       if (text.length < 50) {
-        out.push({ fileName: j.name, text, error: "No readable text found (scanned or image-only file?)" });
+        out.push({ fileName: j.name, text, blob, error: "No readable text found (scanned or image-only file?)" });
       } else {
-        out.push({ fileName: j.name, text });
+        out.push({ fileName: j.name, text, blob });
       }
     } catch (e) {
-      out.push({ fileName: j.name, text: "", error: `Could not read file: ${(e as Error).message}` });
+      out.push({
+        fileName: j.name,
+        text: "",
+        blob: new Blob(buf ? [buf] : []),
+        error: `Could not read file: ${(e as Error).message}`,
+      });
     }
   }
   return out;

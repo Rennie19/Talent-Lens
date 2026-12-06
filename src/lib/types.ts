@@ -37,6 +37,7 @@ export interface Candidate extends ScreenResult {
   id: string;
   job_id: string;
   file_name: string;
+  file_path: string | null;
   resume_text: string;
   decision: Decision;
   status: "done" | "error";

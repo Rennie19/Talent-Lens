@@ -79,15 +79,24 @@ export default function UploadPage() {
 
     const worker = async () => {
       for (let r = queue.shift(); r; r = queue.shift()) {
+        // Keep the original file so recruiters can open the real PDF later.
+        let filePath: string | null = null;
+        if (r.blob.size > 0) {
+          const safe = r.fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+          const path = `${job.id}/${crypto.randomUUID()}-${safe}`;
+          const up = await supabase.storage.from("resumes").upload(path, r.blob, { contentType: r.blob.type || undefined });
+          if (!up.error) filePath = path;
+        }
+        const base = { job_id: job.id, file_name: r.fileName, file_path: filePath, resume_text: r.text };
         let row: Record<string, unknown>;
         if (r.error) {
-          row = { job_id: job.id, file_name: r.fileName, name: r.fileName, resume_text: r.text, status: "error", error: r.error };
+          row = { ...base, name: r.fileName, status: "error", error: r.error };
         } else {
           try {
             const s = await screenOne(job, r.text);
-            row = { job_id: job.id, file_name: r.fileName, resume_text: r.text, status: "done", ...s };
+            row = { ...base, status: "done", ...s };
           } catch (e) {
-            row = { job_id: job.id, file_name: r.fileName, name: r.fileName, resume_text: r.text, status: "error", error: (e as Error).message };
+            row = { ...base, name: r.fileName, status: "error", error: (e as Error).message };
           }
         }
         const { error: dbErr } = await supabase.from("candidates").insert(row);
